@@ -83,8 +83,6 @@ public class Airline {
     @Column(name = "baggage_notes", columnDefinition = "TEXT")
     private String baggageNotes;
 
-    /** The default for everything this airline flies. Null means no markup unless a line sets one. */
-    @Enumerated(EnumType.STRING)
     /**
      * Who we pay for a seat.
      *
@@ -97,6 +95,8 @@ public class Airline {
     @JoinColumn(name = "vendor_id")
     private com.itineraryledger.kabengosafaris.Vendor.Entity.Vendor vendor;
 
+    /** The default for everything this airline flies. Null means no markup unless a line sets one. */
+    @Enumerated(EnumType.STRING)
     @Column(name = "markup_type", length = 20)
     private MarkupType markupType;
 
