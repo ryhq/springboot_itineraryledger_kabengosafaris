@@ -10,11 +10,14 @@ import com.itineraryledger.kabengosafaris.Flight.Enums.MarkupType;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
@@ -82,6 +85,18 @@ public class Airline {
 
     /** The default for everything this airline flies. Null means no markup unless a line sets one. */
     @Enumerated(EnumType.STRING)
+    /**
+     * Who we pay for a seat.
+     *
+     * A carrier is a service in the catalogue; a vendor is an account we settle. Usually the
+     * same organisation, not always - a consolidator invoices for several airlines - so the
+     * link is optional and set once. With it, a flight on a safari's day can raise its own
+     * bill; without it, the drawer asks who to pay and nothing is guessed.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "vendor_id")
+    private com.itineraryledger.kabengosafaris.Vendor.Entity.Vendor vendor;
+
     @Column(name = "markup_type", length = 20)
     private MarkupType markupType;
 

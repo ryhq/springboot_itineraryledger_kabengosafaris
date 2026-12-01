@@ -20,6 +20,13 @@ public class SafariDayFlightDTO {
     private String safariDayId;
     private String flightRouteId;
     private String flightFareId;
+    /**
+     * The carrier itself, not just its name.
+     *
+     * <p>Here so a bill raised against this sector can find who to pay: the vendor hangs off the
+     * airline, and the row carried only a display string until flights became billable.
+     */
+    private String airlineId;
     private String airlineName;
     private String sectorLabel;
     private String etd;

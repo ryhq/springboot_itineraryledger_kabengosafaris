@@ -18,6 +18,9 @@ public class UpdateAirlineDTO {
     @Size(max = 255) private String website;
     private Integer baggageKg;
     private String baggageNotes;
+    /** The account we settle with for this carrier's seats. Optional; obfuscated vendor id. */
+    private String vendorId;
+
     private String markupType;
     @DecimalMin(value = "0.0") private BigDecimal markupValue;
     private String bookingTerms;

@@ -22,6 +22,10 @@ public class AirlineDTO {
     private String website;
     private Integer baggageKg;
     private String baggageNotes;
+    /** Who we settle with for a seat, if anybody has said. Null means the bill drawer asks. */
+    private String vendorId;
+    private String vendorName;
+
     private MarkupType markupType;
     private BigDecimal markupValue;
     /** "13% per person" - what the panel shows without the reader doing the joining up. */

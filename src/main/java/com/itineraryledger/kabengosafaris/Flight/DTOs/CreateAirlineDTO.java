@@ -24,6 +24,9 @@ public class CreateAirlineDTO {
     private String baggageNotes;
 
     /** PERCENT or AMOUNT. Both parts are needed or neither: a value with no type means nothing. */
+    /** The account we settle with for this carrier's seats. Optional; obfuscated vendor id. */
+    private String vendorId;
+
     private String markupType;
 
     @DecimalMin(value = "0.0", message = "A markup cannot be negative")

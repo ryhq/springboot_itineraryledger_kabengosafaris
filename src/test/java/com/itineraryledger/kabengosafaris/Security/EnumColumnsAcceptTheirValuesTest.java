@@ -86,6 +86,16 @@ class EnumColumnsAcceptTheirValuesTest {
             com.itineraryledger.kabengosafaris.Invoice.Enums.InvoiceStatus.class);
         WRITERS.put("newsletter_subscriptions.status",
             com.itineraryledger.kabengosafaris.Newsletter.Entity.SubscriptionStatus.class);
+        /*
+         * A sixth, and this one was caught before it shipped rather than after - by
+         * everyEnumColumnIsChecked, on the same afternoon the Java constant was added. A flight on
+         * a safari day had been priced into every estimate carrying one and billed by nobody,
+         * because FLIGHT was not a thing a bill could point at; adding it to the Java enum without
+         * V41 would have rejected every flight bill at commit with a truncation error naming
+         * neither the column nor the value.
+         */
+        WRITERS.put("expense_allocations.subject_type",
+            com.itineraryledger.kabengosafaris.Expense.Enums.ExpenseSubjectType.class);
     }
 
     /** The last definition each `table.column` was given, migrations applied in order. */

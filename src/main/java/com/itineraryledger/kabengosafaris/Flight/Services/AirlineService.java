@@ -25,6 +25,8 @@ import com.itineraryledger.kabengosafaris.Flight.Repository.AirlineRepository;
 import com.itineraryledger.kabengosafaris.Flight.Repository.FlightRouteRepository;
 import com.itineraryledger.kabengosafaris.Response.ApiResponse;
 import com.itineraryledger.kabengosafaris.Security.IdObfuscator;
+import com.itineraryledger.kabengosafaris.Vendor.Entity.Vendor;
+import com.itineraryledger.kabengosafaris.Vendor.Repository.VendorRepository;
 
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +47,7 @@ public class AirlineService {
     private final AirlineRepository repository;
     private final FlightRouteRepository routes;
     private final IdObfuscator idObfuscator;
+    private final VendorRepository vendors;
     private final com.itineraryledger.kabengosafaris.Response.RecordNavigation recordNavigation;
 
     private static final List<String> SORTABLE = List.of("name", "code", "createdAt");
@@ -131,6 +134,7 @@ public class AirlineService {
             .cancellationPolicy(dto.getCancellationPolicy())
             .internalNotes(dto.getInternalNotes())
             .isActive(dto.getIsActive() == null || dto.getIsActive())
+            .vendor(vendorFrom(dto.getVendorId()))
             .build();
 
         Map<String, Object> payload = new HashMap<>();
@@ -160,6 +164,10 @@ public class AirlineService {
         if (dto.getCancellationPolicy() != null) airline.setCancellationPolicy(dto.getCancellationPolicy());
         if (dto.getInternalNotes() != null) airline.setInternalNotes(dto.getInternalNotes());
         if (dto.getIsActive() != null) airline.setIsActive(dto.getIsActive());
+        /* Blank clears the link, null leaves it alone - the markupType convention below. */
+        if (dto.getVendorId() != null) {
+            airline.setVendor(dto.getVendorId().isBlank() ? null : vendorFrom(dto.getVendorId()));
+        }
 
         /*
          * An EMPTY markupType clears the markup; null leaves it alone. Without the distinction there
@@ -282,10 +290,24 @@ public class AirlineService {
             .cancellationPolicy(a.getCancellationPolicy())
             .internalNotes(a.getInternalNotes())
             .isActive(a.getIsActive())
+            .vendorId(a.getVendor() == null ? null : idObfuscator.encodeId(a.getVendor().getId()))
+            .vendorName(a.getVendor() == null ? null : a.getVendor().getName())
             .routeCount(routes.countByAirlineId(a.getId()))
             .createdAt(a.getCreatedAt())
             .updatedAt(a.getUpdatedAt())
             .build();
+    }
+
+    /**
+     * The vendor behind an obfuscated id, or null.
+     *
+     * <p>An id that resolves to nothing leaves the link unset rather than failing the save: the
+     * carrier is still worth recording, and the bill drawer asks who to pay when nobody knows.
+     */
+    private Vendor vendorFrom(String obfuscated) {
+        if (obfuscated == null || obfuscated.isBlank()) return null;
+        Long id = idObfuscator.decodeId(obfuscated);
+        return id == null ? null : vendors.findById(id).orElse(null);
     }
 
     private String describeMarkup(Airline a) {
