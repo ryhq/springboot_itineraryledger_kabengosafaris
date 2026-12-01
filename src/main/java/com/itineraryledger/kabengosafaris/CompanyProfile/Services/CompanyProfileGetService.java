@@ -182,6 +182,19 @@ public class CompanyProfileGetService {
         payload.put("website", snapshot.website());
         payload.put("emails", snapshot.emails());
         payload.put("phones", snapshot.phones());
+        /*
+         * The social profiles, keyed by link type: INSTAGRAM, FACEBOOK, X, LINKEDIN, YOUTUBE.
+         *
+         * Here because a website footer draws an icon row from them, and until now it could not:
+         * the contact details were public and the links beside them were not, so a footer built
+         * from this endpoint would have had a live phone number next to a hard-coded Instagram
+         * URL. Half a record read from the source is worse than none, because the half nobody
+         * updated is the half nobody remembers is there.
+         *
+         * A profile a company has not filled in is simply absent rather than empty, so a site can
+         * render the row from whatever keys arrive.
+         */
+        payload.put("socials", snapshot.socials());
         payload.put("logoUrl", snapshot.logoLightUrl());
         payload.put("logoFullUrl", snapshot.logoFullUrl());
         payload.put("logoFullTaglineUrl", snapshot.logoFullTaglineUrl());

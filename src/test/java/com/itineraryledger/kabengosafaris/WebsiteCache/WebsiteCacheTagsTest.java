@@ -24,7 +24,7 @@ class WebsiteCacheTagsTest {
     void everyPathTagIsInTheCatalogue() {
         List<String> paths = List.of(
             "/api/itineraries", "/api/parks", "/api/activities", "/api/accommodations",
-            "/api/heroes", "/api/testimonies", "/api/blogs", "/api/faqs",
+            "/api/heroes", "/api/testimonies", "/api/blogs", "/api/faqs", "/api/company",
             "/api/park-activities", "/api/park-images", "/api/hero-images");
         for (String path : paths) {
             Set<String> tags = WebsiteCacheTags.forPath(path);
@@ -50,7 +50,7 @@ class WebsiteCacheTagsTest {
         Set<String> reachable = new java.util.LinkedHashSet<>();
         for (String path : List.of(
                 "/api/itineraries", "/api/parks", "/api/activities", "/api/accommodations",
-                "/api/heroes", "/api/testimonies", "/api/blogs", "/api/faqs")) {
+                "/api/heroes", "/api/testimonies", "/api/blogs", "/api/faqs", "/api/company")) {
             reachable.addAll(WebsiteCacheTags.forPath(path));
         }
         for (String tag : WebsiteCacheTags.CATALOGUE) {
@@ -79,11 +79,26 @@ class WebsiteCacheTagsTest {
     }
 
     @Test
-    @DisplayName("the company record clears nothing, because no site reads it")
-    void companyRecordClearsNothing() {
-        assertTrue(WebsiteCacheTags.forPath("/api/company").isEmpty(),
-            "neither website fetches the company record, so clearing for it would be a no-op "
-                + "reported as a success");
+    @DisplayName("the company record clears the brand, because both footers now read it")
+    void companyRecordClearsTheBrand() {
+        /*
+         * This test asserted the exact opposite until both websites started fetching
+         * /api/public/company for their footers. It is left pointing the other way rather than
+         * deleted, because the condition it guards has not changed: a label is only legitimate
+         * while something on a website wears it. If a site ever stops reading the company record,
+         * this is where that shows up.
+         */
+        assertEquals(Set.of(WebsiteCacheTags.BRAND), WebsiteCacheTags.forPath("/api/company"),
+            "both footers are built from the company record, so a change to it has to throw the "
+                + "cached pages away");
+
+        assertEquals(Set.of(WebsiteCacheTags.BRAND), WebsiteCacheTags.forPath("/api/company/phones"),
+            "the phones, emails, addresses and links hang off the same record and show in the "
+                + "same footer");
+
+        assertFalse(WebsiteCacheTags.forPath("/api/company").contains(WebsiteCacheTags.ALL),
+            "clearing the whole site for a phone number would discard every safari and park page "
+                + "as well; Next already knows which pages were built from the tagged fetch");
     }
 
     @Test

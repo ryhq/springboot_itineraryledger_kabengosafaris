@@ -38,20 +38,23 @@ public final class WebsiteCacheTags {
     public static final String HEROES = "heroes";
     public static final String BLOG = "blog";
     public static final String FAQS = "faqs";
-    /*
-     * There is deliberately no BRAND tag.
+    /**
+     * The company's own details: name, logo, contact, social links.
      *
-     * The obvious one to add is the company's name, logo and contact details in the site's header
-     * and footer - except neither website reads those from this API. Both carry their own copy in
-     * jsonld.tsx and their translation files, so a "company details" label would be accepted,
-     * reported as cleared, and clear nothing: the page would then look current and be wrong, which
-     * is the one answer a cache must never give. It goes in when a site actually fetches the
-     * company record, and not before.
+     * <p>This was deliberately absent for months, and the reason it was absent is worth keeping:
+     * neither website read the company record, both carried their own copy of the name and the
+     * phone number, so a label for it would have been accepted, reported as cleared, and cleared
+     * nothing. A page that looks current and is not is the one answer a cache must never give.
+     *
+     * <p>Both footers now fetch {@code /api/public/company}, so the label has something to clear.
+     * It goes the other way too: if a site ever stops fetching it, this constant has to go with
+     * it, and {@code WebsiteCacheTagsTest} is what will say so.
      */
+    public static final String BRAND = "brand";
 
     /** Every tag a caller may ask for, in the order the Settings page should offer them. */
     public static final List<String> CATALOGUE = List.of(
-        ALL, SAFARIS, PARKS, ACCOMMODATIONS, ACTIVITIES, TESTIMONIES, HEROES, BLOG, FAQS);
+        ALL, SAFARIS, PARKS, ACCOMMODATIONS, ACTIVITIES, TESTIMONIES, HEROES, BLOG, FAQS, BRAND);
 
     /**
      * Which admin endpoints change which public pages.
@@ -91,7 +94,20 @@ public final class WebsiteCacheTags {
         Map.entry("/api/testimony-images", List.of(TESTIMONIES)),
         Map.entry("/api/blogs", List.of(BLOG)),
         Map.entry("/api/blog-images", List.of(BLOG)),
-        Map.entry("/api/faqs", List.of(FAQS))
+        Map.entry("/api/faqs", List.of(FAQS)),
+
+        /*
+         * The company record, and everything under it: emails, phones, addresses, links, assets.
+         *
+         * BRAND alone, not ALL. The footer is on every page, so in practice this does empty the
+         * site - but it empties it because Next knows which pages were built from the tagged
+         * fetch, which is the mechanism doing the work. Asking for ALL as well would discard every
+         * safari and park page too, on the strength of somebody correcting a phone number.
+         *
+         * "/api/company" cannot swallow "/api/companies": a prefix matches a whole segment or not
+         * at all, which is what keeps "/api/park" out of "/api/parks".
+         */
+        Map.entry("/api/company", List.of(BRAND))
     );
 
     /** The tags a write to this path should clear, or empty when a visitor could not tell. */
