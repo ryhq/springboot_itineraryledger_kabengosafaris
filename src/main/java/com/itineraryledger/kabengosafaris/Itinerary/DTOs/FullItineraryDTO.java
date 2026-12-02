@@ -151,6 +151,16 @@ public class FullItineraryDTO {
         private String id;
         private String flightRouteId;
         private String flightFareId;
+        /**
+         * The carrier itself, and not only its name.
+         *
+         * A name is enough to read a row and no use at all to act on one. Billing a sector has to
+         * find the supplier behind the carrier, and asking one for seats has to find its address;
+         * both had the airline's name and nothing to look it up by, so the Bill drawer could not
+         * prefill a vendor and the seat request could not group a trip's sectors by carrier at
+         * all - it simply showed no flights, with nothing to say why.
+         */
+        private String airlineId;
         private String airlineName;
         /** "ARS → ZNZ". */
         private String sectorLabel;

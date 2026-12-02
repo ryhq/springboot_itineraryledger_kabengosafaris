@@ -73,6 +73,8 @@ public class QuoteDayTreeDTO {
         private String id;
         private String flightRouteId;
         private String flightFareId;
+        /** The carrier itself. The same reasoning as the safari tree: a name cannot be acted on. */
+        private String airlineId;
         private String airlineName;
         private String sectorLabel;
         private String etd;

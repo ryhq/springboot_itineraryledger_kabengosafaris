@@ -63,6 +63,7 @@ public final class DayFlightDTOMapper {
             .id(line.id() == null ? null : encodeId.apply(line.id()))
             .flightRouteId(route == null ? null : encodeId.apply(route.getId()))
             .flightFareId(fare == null ? null : encodeId.apply(fare.getId()))
+            .airlineId(airline == null ? null : encodeId.apply(airline.getId()))
             .airlineName(airline == null ? null : airline.getName())
             .sectorLabel(route == null ? null : route.getSectorLabel())
             .originCode(route == null || route.getOriginAirstrip() == null

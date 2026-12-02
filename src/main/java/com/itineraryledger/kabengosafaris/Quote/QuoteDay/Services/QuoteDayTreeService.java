@@ -220,6 +220,8 @@ public class QuoteDayTreeService {
             .flightRouteId(route == null ? null : idObfuscator.encodeId(route.getId()))
             .flightFareId(flight.getFlightFare() == null
                 ? null : idObfuscator.encodeId(flight.getFlightFare().getId()))
+            .airlineId(route == null || route.getAirline() == null
+                ? null : idObfuscator.encodeId(route.getAirline().getId()))
             .airlineName(route == null || route.getAirline() == null ? null : route.getAirline().getName())
             .sectorLabel(route == null ? null : route.getSectorLabel())
             .etd(fare == null || fare.getEtd() == null ? null : fare.getEtd().toString())
