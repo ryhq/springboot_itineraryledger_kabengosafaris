@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import org.hibernate.annotations.CreationTimestamp;
 
 import com.itineraryledger.kabengosafaris.Safari.SafariDay.SafariDayAccommodation.Entity.SafariDayAccommodation;
+import com.itineraryledger.kabengosafaris.Safari.SafariDay.SafariDayFlight.Entity.SafariDayFlight;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -14,7 +15,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * One night this request asked about - the coverage join.
+ * One night - or one sector - this request asked about: the coverage join.
  *
  * The same shape billing uses to let one expense cover several days: a row per subject rather than
  * a column on the subject. It is what lets a stay answer "has anyone asked about me?", and what
@@ -28,12 +29,17 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(
     name = "availability_request_stays",
-    uniqueConstraints = @UniqueConstraint(
-        name = "uq_availability_request_stay",
-        columnNames = {"availability_request_id", "safari_day_accommodation_id"}),
+    uniqueConstraints = {
+        @UniqueConstraint(
+            name = "uq_availability_request_stay",
+            columnNames = {"availability_request_id", "safari_day_accommodation_id"}),
+        @UniqueConstraint(
+            name = "uq_availability_request_flight",
+            columnNames = {"availability_request_id", "safari_day_flight_id"})},
     indexes = {
         @Index(name = "idx_ar_stay_request", columnList = "availability_request_id"),
-        @Index(name = "idx_ar_stay_stay", columnList = "safari_day_accommodation_id")
+        @Index(name = "idx_ar_stay_stay", columnList = "safari_day_accommodation_id"),
+        @Index(name = "idx_ar_stay_flight", columnList = "safari_day_flight_id")
     })
 @Data
 @NoArgsConstructor
@@ -60,9 +66,21 @@ public class AvailabilityRequestStay {
     @JoinColumn(name = "safari_day_accommodation_id")
     private SafariDayAccommodation stay;
 
+    /**
+     * The sector itself, when the request is about seats rather than rooms.
+     *
+     * A row holds one or the other. Nulled on delete for the same reason as the stay: the ask
+     * happened, and a carrier written to about a sector since taken off the trip is precisely the
+     * situation somebody has to see before writing again.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "safari_day_flight_id")
+    private SafariDayFlight flight;
+
     @Column(name = "safari_day_id")
     private Long safariDayId;
 
+    /** The night, or the day the sector flies on. */
     @Column(name = "night_date")
     private LocalDate nightDate;
 

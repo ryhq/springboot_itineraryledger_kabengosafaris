@@ -5,6 +5,8 @@ import java.util.List;
 
 import org.springframework.data.jpa.domain.Specification;
 
+import jakarta.persistence.criteria.JoinType;
+
 import com.itineraryledger.kabengosafaris.Safari.AvailabilityRequest.Entity.AvailabilityRequest;
 
 /**
@@ -66,6 +68,16 @@ public final class AvailabilityRequestSpecification {
         return (root, query, cb) -> cb.equal(root.get("accommodation").get("id"), accommodationId);
     }
 
+    public static Specification<AvailabilityRequest> forAirline(Long airlineId) {
+        if (airlineId == null) return null;
+        return (root, query, cb) -> cb.equal(root.get("airline").get("id"), airlineId);
+    }
+
+    public static Specification<AvailabilityRequest> ofSubject(AvailabilityRequest.SubjectType type) {
+        if (type == null) return null;
+        return (root, query, cb) -> cb.equal(root.get("subjectType"), type);
+    }
+
     public static Specification<AvailabilityRequest> sentAfter(LocalDateTime from) {
         if (from == null) return null;
         return (root, query, cb) -> cb.greaterThanOrEqualTo(root.get("sentAt"), from);
@@ -77,18 +89,26 @@ public final class AvailabilityRequestSpecification {
     }
 
     /**
-     * Free text over the property, the safari and the subject.
+     * Free text over the supplier, the safari and the subject.
      *
-     * Those are the three things somebody remembers: the camp they wrote to, the trip it was for, or
-     * a phrase from the subject line.
+     * Those are the three things somebody remembers: who they wrote to, the trip it was for, or a
+     * phrase from the subject line.
+     *
+     * <p>Both suppliers are joined LEFT, deliberately. {@code root.get("accommodation")} is an
+     * INNER join: once a request could be about an airline instead, searching for anything at all
+     * would have quietly dropped every seat request from the results, with nothing to show that a
+     * row had been left out.
      */
     public static Specification<AvailabilityRequest> keyword(String keyword) {
         if (keyword == null || keyword.isBlank()) return null;
         String like = "%" + keyword.trim().toLowerCase() + "%";
         return (root, query, cb) -> {
             if (query != null) query.distinct(true);
+            var property = root.join("accommodation", JoinType.LEFT);
+            var carrier = root.join("airline", JoinType.LEFT);
             return cb.or(
-                cb.like(cb.lower(root.get("accommodation").get("name")), like),
+                cb.like(cb.lower(property.get("name")), like),
+                cb.like(cb.lower(carrier.get("name")), like),
                 cb.like(cb.lower(root.get("safari").get("name")), like),
                 cb.like(cb.lower(root.get("safari").get("code")), like),
                 cb.like(cb.lower(root.get("subject")), like),

@@ -39,6 +39,15 @@ public interface AvailabilityRequestRepository
         """)
     List<AvailabilityRequest> findOpenForStay(@Param("stayId") Long stayId);
 
+    /** The same question about a sector: is anybody still waiting on a seat we have now got? */
+    @Query("""
+        select r from AvailabilityRequest r
+        join r.stays s
+        where s.flight.id = :flightId and r.status <> com.itineraryledger.kabengosafaris.Safari.AvailabilityRequest.Entity.AvailabilityRequest$Status.CLOSED
+        order by r.sentAt desc
+        """)
+    List<AvailabilityRequest> findOpenForFlight(@Param("flightId") Long flightId);
+
     /**
      * Open requests for one property - the last resort when a reply arrives with no usable headers.
      *

@@ -25,6 +25,14 @@ public class AirlineDTO {
     /** Who we settle with for a seat, if anybody has said. Null means the bill drawer asks. */
     private String vendorId;
     private String vendorName;
+    /**
+     * Where a seat request goes.
+     *
+     * An airline keeps no address of its own - the supplier record is the one that gets paid and
+     * the one that gets written to - and a picker that had to fetch the vendor per row to find
+     * out whether it could write at all would fire a request per carrier during paint.
+     */
+    private String vendorEmail;
 
     private MarkupType markupType;
     private BigDecimal markupValue;

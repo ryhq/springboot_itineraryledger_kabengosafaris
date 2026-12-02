@@ -60,6 +60,14 @@ public class SafariDayFlight {
     public enum BookingStatus {
         /** Sold to the client; nothing asked of the airline yet. This is where every seat starts. */
         PENDING,
+        /**
+         * We have written to the carrier and are waiting.
+         *
+         * Its own state rather than a flag on PENDING, because the row's badge is the only place
+         * anybody looks: a sector that still reads "not yet requested" three days after the letter
+         * went out is how the same seats get asked for twice.
+         */
+        REQUESTED,
         /** The airline is holding it, usually against a deadline. */
         HELD,
         /** Paid and issued. Air Excel issues 15 days before travel or the reservation drops. */

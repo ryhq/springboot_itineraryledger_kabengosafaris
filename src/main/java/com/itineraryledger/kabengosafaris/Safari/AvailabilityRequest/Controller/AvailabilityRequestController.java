@@ -12,6 +12,7 @@ import com.itineraryledger.kabengosafaris.Safari.AvailabilityRequest.DTOs.LinkRe
 import com.itineraryledger.kabengosafaris.Safari.AvailabilityRequest.Services.AvailabilityLetterService;
 import com.itineraryledger.kabengosafaris.Safari.AvailabilityRequest.Services.AvailabilityRequestListService;
 import com.itineraryledger.kabengosafaris.Safari.AvailabilityRequest.Services.AvailabilityRequestService;
+import com.itineraryledger.kabengosafaris.Safari.AvailabilityRequest.Services.SeatRequestLetterService;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -36,6 +37,7 @@ public class AvailabilityRequestController {
     private final AvailabilityRequestService availabilityRequestService;
     private final AvailabilityLetterService availabilityLetterService;
     private final AvailabilityRequestListService availabilityRequestListService;
+    private final SeatRequestLetterService seatRequestLetterService;
 
     @PostMapping("/api/safaris/{safariId}/availability-requests")
     @PreAuthorize("hasAuthority('PERM_CREATE_AVAILABILITY_REQUEST')")
@@ -48,15 +50,29 @@ public class AvailabilityRequestController {
     /**
      * The letter, ready to send: subject, HTML, To and Cc.
      *
-     * A read, so it is a GET with the nights in the query - nothing is written until the mail has
-     * actually gone. Rendered from the AVAILABILITY_REQUEST template, which the office owns.
+     * A read, so it is a GET with the subjects in the query - nothing is written until the mail
+     * has actually gone. Rendered from the AVAILABILITY_REQUEST or the SEAT_REQUEST template,
+     * whichever the subject calls for; both belong to the office.
+     *
+     * One endpoint rather than two, because the caller is the same screen asking the same
+     * question. Which pair of parameters arrived decides the letter.
      */
     @GetMapping("/api/safaris/{safariId}/availability-requests/letter")
     @PreAuthorize("hasAuthority('PERM_CREATE_AVAILABILITY_REQUEST')")
     public ResponseEntity<ApiResponse<?>> letter(
             @PathVariable("safariId") String safariId,
-            @RequestParam String accommodationId,
-            @RequestParam List<String> stayIds) {
+            @RequestParam(required = false) String accommodationId,
+            @RequestParam(required = false) List<String> stayIds,
+            @RequestParam(required = false) String airlineId,
+            @RequestParam(required = false) List<String> flightIds) {
+        if (airlineId != null && !airlineId.isBlank()) {
+            return seatRequestLetterService.preview(safariId, airlineId, flightIds);
+        }
+        if (accommodationId == null || accommodationId.isBlank()) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(400,
+                "A letter is written to a property or to an airline - name one of them",
+                "AVAILABILITY_SUBJECT_INVALID"));
+        }
         return availabilityLetterService.preview(safariId, accommodationId, stayIds);
     }
 

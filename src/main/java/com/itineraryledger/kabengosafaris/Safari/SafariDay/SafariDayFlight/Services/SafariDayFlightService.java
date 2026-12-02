@@ -25,6 +25,7 @@ import com.itineraryledger.kabengosafaris.Safari.SafariDay.SafariDayFlight.Entit
 import com.itineraryledger.kabengosafaris.Safari.SafariDay.SafariDayFlight.Repository.SafariDayFlightRepository;
 import com.itineraryledger.kabengosafaris.Safari.SafariDay.Repository.SafariDayRepository;
 import com.itineraryledger.kabengosafaris.Response.ApiResponse;
+import com.itineraryledger.kabengosafaris.Safari.AvailabilityRequest.Services.AvailabilityRequestService;
 import com.itineraryledger.kabengosafaris.Security.IdObfuscator;
 
 import lombok.RequiredArgsConstructor;
@@ -53,6 +54,8 @@ public class SafariDayFlightService {
     private final FlightRouteRepository routes;
     private final FlightFareRepository fares;
     private final IdObfuscator idObfuscator;
+    /** So a seat we have been given closes the ask that was waiting on it. */
+    private final AvailabilityRequestService availabilityRequests;
 
     @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<?>> getAll(String dayIdObfuscated) {
@@ -215,8 +218,22 @@ public class SafariDayFlightService {
             flight.setMarkupValue(dto.getMarkupValue());
         }
 
+        SafariDayFlight saved = repository.save(flight);
+
+        /*
+         * The airline has given us the seat, so whoever was waiting on it is finished waiting.
+         *
+         * HELD counts as well as TICKETED: a reservation against a deadline is an answer, and the
+         * chase list exists to find carriers who have not answered. Nobody goes back to close a
+         * request by hand, which is the whole reason this is here rather than in the panel.
+         */
+        if (saved.getBookingStatus() == SafariDayFlight.BookingStatus.HELD
+                || saved.getBookingStatus() == SafariDayFlight.BookingStatus.TICKETED) {
+            availabilityRequests.noticeFlightConfirmed(saved.getId());
+        }
+
         Map<String, Object> payload = new HashMap<>();
-        payload.put("flight", toDTO(repository.save(flight)));
+        payload.put("flight", toDTO(saved));
         return ResponseEntity.ok(ApiResponse.success(200, "Flight updated", payload));
     }
 
@@ -294,6 +311,7 @@ public class SafariDayFlightService {
         if (status == null) return null;
         return switch (status) {
             case PENDING -> "Not yet requested";
+            case REQUESTED -> "Asked, awaiting the airline";
             case HELD -> "Held by the airline";
             case TICKETED -> "Ticketed";
             case CANCELLED -> "Cancelled";

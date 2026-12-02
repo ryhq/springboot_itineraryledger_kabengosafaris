@@ -1,0 +1,13 @@
+[
+  { "name": "greetingName", "description": "Who to greet - a person's name when the supplier record carries one, else 'Reservations Team'", "isRequired": true },
+  { "name": "brandName", "description": "The company writing, taken from this deployment's own brand", "isRequired": true },
+  { "name": "airlineName", "description": "The carrier being asked", "isRequired": true },
+  { "name": "firstDeparture", "description": "The earliest sector's date, dd/MM/yyyy", "isRequired": true },
+  { "name": "lastDeparture", "description": "The latest sector's date, dd/MM/yyyy - the same as firstDeparture when there is one sector", "isRequired": true },
+  { "name": "sectorCount", "description": "How many sectors are being asked about, e.g. '2'", "isRequired": true },
+  { "name": "seatCount", "description": "Seats wanted on the busiest sector, e.g. '2 Seats'", "isRequired": true },
+  { "name": "paxBreakdown", "description": "Guests by residency and age, e.g. '2 non-resident adults' - an airline prices a child differently", "isRequired": true },
+  { "name": "sectors", "description": "The sectors as an HTML list - one line per flight, with its date, route, departure time and seat count", "isRequired": true },
+  { "name": "reference", "description": "Our own reference - safari code and name", "isRequired": false },
+  { "name": "accentColor", "description": "The brand's accent, used for the headings and the panel rule", "isRequired": true }
+]

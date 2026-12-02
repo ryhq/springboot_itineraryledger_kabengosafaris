@@ -8,6 +8,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import com.itineraryledger.kabengosafaris.Accommodation.Entities.Accommodation;
+import com.itineraryledger.kabengosafaris.Flight.Entity.Airline;
 import com.itineraryledger.kabengosafaris.Safari.Entity.Safari;
 
 import jakarta.persistence.*;
@@ -17,7 +18,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * One ask to one property: "have you room on these nights?"
+ * One ask to one supplier: "have you room on these nights?", or "have you seats on these sectors?"
  *
  * Sending mail used to leave no trace beyond the Sent folder, so nothing could answer the two
  * questions that actually matter the morning after - has this camp been asked, and did they reply?
@@ -26,7 +27,8 @@ import lombok.NoArgsConstructor;
  *
  * It covers SEVERAL NIGHTS the way a bill covers several days: through a join table, not a column,
  * because a lodge holding nights 1-2 and 12-13 was asked once about both and re-asking either of
- * them is the mistake this exists to prevent.
+ * them is the mistake this exists to prevent. A carrier flying an outbound and a return sector is
+ * the same shape, which is why a flight was added here rather than given a record of its own.
  */
 @Entity
 @Table(
@@ -34,6 +36,7 @@ import lombok.NoArgsConstructor;
     indexes = {
         @Index(name = "idx_availability_request_safari", columnList = "safari_id"),
         @Index(name = "idx_availability_request_accommodation", columnList = "accommodation_id"),
+        @Index(name = "idx_availability_request_airline", columnList = "airline_id"),
         @Index(name = "idx_availability_request_status", columnList = "status"),
         /* the chase list reads this every morning */
         @Index(name = "idx_availability_request_chase", columnList = "chase_due_at"),
@@ -46,6 +49,19 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @Builder
 public class AvailabilityRequest {
+
+    /**
+     * What is being asked for.
+     *
+     * A seat is asked for exactly as a room is - write, wait, chase, record the answer - so it is
+     * the same record rather than a parallel one. Only the subject and the wording differ, and
+     * everything built on top of this (the chase list, the reply matcher, the coverage the day
+     * screen draws its chips from) therefore works for both without being told about flights.
+     */
+    public enum SubjectType {
+        ACCOMMODATION,
+        FLIGHT
+    }
 
     /**
      * Where the ask has got to.
@@ -77,9 +93,33 @@ public class AvailabilityRequest {
     @JoinColumn(name = "safari_id", nullable = false)
     private Safari safari;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "accommodation_id", nullable = false)
+    /**
+     * Which of the two below is filled in.
+     *
+     * Stored rather than derived from whichever foreign key is null, because the letter, the
+     * chase and the recipient resolution all branch on it, and a request whose subject can only
+     * be worked out is one that reads as an accommodation the day a join is written wrong.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "subject_type", nullable = false, length = 20)
+    @Builder.Default
+    private SubjectType subjectType = SubjectType.ACCOMMODATION;
+
+    /** Set when subjectType is ACCOMMODATION, null otherwise. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "accommodation_id")
     private Accommodation accommodation;
+
+    /**
+     * Set when subjectType is FLIGHT, null otherwise.
+     *
+     * The AIRLINE, not the sector: a trip flying Arusha to Zanzibar and back a week later is one
+     * conversation with Air Excel about two sectors, the way a lodge holding two separate blocks
+     * is one conversation about both.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "airline_id")
+    private Airline airline;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -191,7 +231,15 @@ public class AvailabilityRequest {
         return chaseCount != null ? chaseCount : 0;
     }
 
-    /** Open means still waiting on the property - the state the anti-spam guard asks about. */
+    /** The name of whatever was asked - a property or a carrier - for a subject line or a list. */
+    public String subjectName() {
+        if (subjectType == SubjectType.FLIGHT) {
+            return airline != null ? airline.getName() : null;
+        }
+        return accommodation != null ? accommodation.getName() : null;
+    }
+
+    /** Open means still waiting on the supplier - the state the anti-spam guard asks about. */
     public boolean isOpen() {
         return status != Status.CLOSED;
     }

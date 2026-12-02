@@ -1,0 +1,13 @@
+[
+  { "name": "greetingName", "description": "Who to greet - a person's name when the supplier record carries one, else 'Reservations Team'", "isRequired": true },
+  { "name": "brandName", "description": "The company writing - supplied always; the signature already carries it, so the default letter does not repeat it", "isRequired": false },
+  { "name": "airlineName", "description": "The carrier being chased", "isRequired": true },
+  { "name": "askedOn", "description": "The date the original request went out, dd/MM/yyyy", "isRequired": true },
+  { "name": "waitingDays", "description": "How long we have been waiting, e.g. '5 days'", "isRequired": true },
+  { "name": "firstDeparture", "description": "The earliest sector's date, dd/MM/yyyy", "isRequired": true },
+  { "name": "sectorCount", "description": "How many sectors the request covered", "isRequired": true },
+  { "name": "seatCount", "description": "Seats wanted on the busiest sector, e.g. '2 Seats'", "isRequired": true },
+  { "name": "sectors", "description": "The sectors as an HTML list, repeated so the carrier need not find the first message", "isRequired": true },
+  { "name": "reference", "description": "Our own reference - safari code and name", "isRequired": false },
+  { "name": "accentColor", "description": "The brand's accent, used for the panel rule", "isRequired": true }
+]

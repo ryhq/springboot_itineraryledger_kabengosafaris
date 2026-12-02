@@ -292,6 +292,7 @@ public class AirlineService {
             .isActive(a.getIsActive())
             .vendorId(a.getVendor() == null ? null : idObfuscator.encodeId(a.getVendor().getId()))
             .vendorName(a.getVendor() == null ? null : a.getVendor().getName())
+            .vendorEmail(a.getVendor() == null ? null : a.getVendor().getEmail())
             .routeCount(routes.countByAirlineId(a.getId()))
             .createdAt(a.getCreatedAt())
             .updatedAt(a.getUpdatedAt())

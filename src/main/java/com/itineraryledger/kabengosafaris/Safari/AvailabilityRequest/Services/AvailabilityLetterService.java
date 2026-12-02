@@ -33,8 +33,7 @@ import com.itineraryledger.kabengosafaris.Safari.Entity.Safari;
 import com.itineraryledger.kabengosafaris.Safari.Repository.SafariRepository;
 import com.itineraryledger.kabengosafaris.Safari.SafariDay.SafariDayAccommodation.Entity.SafariDayAccommodation;
 import com.itineraryledger.kabengosafaris.Safari.SafariDay.SafariDayAccommodation.Repository.SafariDayAccommodationRepository;
-import com.itineraryledger.kabengosafaris.Safari.SafariPax.Entity.SafariPax;
-import com.itineraryledger.kabengosafaris.Safari.SafariPax.Repository.SafariPaxRepository;
+import com.itineraryledger.kabengosafaris.Safari.SafariPax.Services.PaxSummaryService;
 import com.itineraryledger.kabengosafaris.Security.IdObfuscator;
 
 import lombok.RequiredArgsConstructor;
@@ -62,8 +61,10 @@ public class AvailabilityLetterService {
     private final SafariRepository safariRepository;
     private final AccommodationRepository accommodationRepository;
     private final SafariDayAccommodationRepository stayRepository;
-    private final SafariPaxRepository paxRepository;
+    private final PaxSummaryService paxSummary;
     private final EmailTemplateRenderer templateRenderer;
+    /** The other half of this errand: the same record, asked of a carrier instead of a camp. */
+    private final SeatRequestLetterService seatLetters;
     /** to quote what was actually sent, rather than re-rendering it */
     private final com.itineraryledger.kabengosafaris.EmailAccount.EmailMessage.Services.EmailMessageGetService messageGetService;
     private final IdObfuscator idObfuscator;
@@ -219,6 +220,18 @@ public class AvailabilityLetterService {
             Accommodation property = request.getAccommodation();
             Safari safari = request.getSafari();
 
+            /*
+             * A seat request is chased with its own words.
+             *
+             * Everything below this - the recipients, the quoted original, which message it threads
+             * under - is the same for both and runs either way; only the body and the subject differ,
+             * so that is all the seat service is asked for. Sending a carrier a letter about
+             * check-out dates would be the alternative.
+             */
+            if (request.getSubjectType() == AvailabilityRequest.SubjectType.FLIGHT) {
+                return flightChase(request);
+            }
+
             /* the nights this ask covered, from the record rather than the safari as it stands now */
             List<SafariDayAccommodation> stays = new ArrayList<>();
             List<LocalDate> nightDates = new ArrayList<>();
@@ -323,6 +336,46 @@ public class AvailabilityLetterService {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
                 ApiResponse.error(500, "Failed to render the chase letter", "AVAILABILITY_CHASE_FAILED"));
         }
+    }
+
+    /**
+     * A seat request chased: the seat wording, in the envelope the first letter went out in.
+     *
+     * The To, Cc and Bcc come from the RECORD exactly as they do for a lodge - a follow-up that
+     * quietly drops whoever was copied changes who is in the conversation without saying so - and
+     * the fallback when an old row kept no recipients is the carrier's supplier record.
+     */
+    private ResponseEntity<ApiResponse<?>> flightChase(AvailabilityRequest request) {
+        SeatRequestLetterService.ChaseBody body = seatLetters.chaseBody(request);
+
+        String to = request.getToAddress();
+        List<String> cc = readAddresses(request.getCcAddresses());
+        List<String> bcc = readAddresses(request.getBccAddresses());
+        boolean recipientsRecovered = false;
+        if ((to == null || to.isBlank()) && body.fallbackTo() != null) {
+            to = body.fallbackTo();
+            recipientsRecovered = true;
+        }
+
+        String quoted = request.getEmailMessageId() != null
+            ? messageGetService.htmlBodyOf(request.getEmailMessageId()) : null;
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("subject", body.subject());
+        response.put("html", body.html());
+        response.put("to", to);
+        response.put("cc", cc);
+        response.put("bcc", bcc);
+        response.put("recipientsRecovered", recipientsRecovered);
+        response.put("quotedHtml", quoted);
+        response.put("quotedIntro", quoted == null ? null
+            : request.getSentAt() != null
+                ? "On " + request.getSentAt().format(QUOTE_STAMP) + ", we wrote:"
+                : "Our earlier request:");
+        response.put("inReplyToMessageId", request.getEmailMessageId() != null
+            ? idObfuscator.encodeId(request.getEmailMessageId()) : null);
+        response.put("chasesSoFar", request.chasesSoFar());
+        return ResponseEntity.ok(ApiResponse.success(200, "Chase letter rendered", response));
     }
 
     /** The label on whichever address the first letter went to, for the greeting. */
@@ -493,42 +546,15 @@ public class AvailabilityLetterService {
 
     private record Pax(int total, String text) {}
 
+    /**
+     * Shared with the seat request, which needs the same sentence about the same people.
+     *
+     * It used to be built here. The second letter would have copied it, and a copy of this drifts
+     * somewhere a supplier eventually reads.
+     */
     private Pax paxOf(Long safariId) {
-        List<SafariPax> rows = paxRepository.findBySafariId(safariId);
-        int total = rows.stream().mapToInt(row -> row.getCount() != null ? row.getCount() : 0).sum();
-        if (rows.isEmpty()) return new Pax(total, "Not recorded on this safari yet");
-
-        Map<String, Map<String, Integer>> byNation = new LinkedHashMap<>();
-        for (SafariPax row : rows) {
-            String nation = row.getNationCategory() != null && row.getNationCategory().getName() != null
-                ? row.getNationCategory().getName() : "Unspecified";
-            String age = row.getAgeCategory() != null && row.getAgeCategory().getName() != null
-                ? row.getAgeCategory().getName() : "Guest";
-            byNation.computeIfAbsent(nation, key -> new LinkedHashMap<>())
-                .merge(age, row.getCount() != null ? row.getCount() : 0, Integer::sum);
-        }
-
-        List<String> parts = new ArrayList<>();
-        for (Map.Entry<String, Map<String, Integer>> nation : byNation.entrySet()) {
-            int nationTotal = nation.getValue().values().stream().mapToInt(Integer::intValue).sum();
-            if (nation.getValue().size() == 1) {
-                Map.Entry<String, Integer> only = nation.getValue().entrySet().iterator().next();
-                /* "4 non-resident adults" reads better than "4 non-residents (4 adults)" */
-                parts.add(nationTotal + " " + nation.getKey().toLowerCase()
-                    + " " + plural(only.getKey(), only.getValue()));
-            } else {
-                List<String> ages = new ArrayList<>();
-                nation.getValue().forEach((age, count) -> ages.add(count + " " + plural(age, count)));
-                parts.add(nationTotal + " " + plural(nation.getKey(), nationTotal)
-                    + " (" + String.join(", ", ages) + ")");
-            }
-        }
-        return new Pax(total, String.join(", ", parts));
-    }
-
-    private String plural(String word, int count) {
-        String lower = word.toLowerCase();
-        return count == 1 ? lower : lower + "s";
+        PaxSummaryService.Summary summary = paxSummary.of(safariId);
+        return new Pax(summary.total(), summary.text());
     }
 
     /* Recipients, active() and best() moved to SupplierContactResolver: the payment advice needs

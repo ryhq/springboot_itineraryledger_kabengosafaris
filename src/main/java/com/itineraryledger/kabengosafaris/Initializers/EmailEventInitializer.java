@@ -127,6 +127,16 @@ public class EmailEventInitializer implements ApplicationRunner, Ordered {
         );
 
         initializeEvent(
+            "SEAT_REQUEST",
+            "Sent to an airline asking whether it has seats on a safari's sectors."
+        );
+
+        initializeEvent(
+            "SEAT_REQUEST_CHASE",
+            "The follow-up when an airline has not answered a seat request."
+        );
+
+        initializeEvent(
             "PASSWORD_RESET",
             "Sent when a user requests to reset their password. Contains password reset link and instructions."
         );

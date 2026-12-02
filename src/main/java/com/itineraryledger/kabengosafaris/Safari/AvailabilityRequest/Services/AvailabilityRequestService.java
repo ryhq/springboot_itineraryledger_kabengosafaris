@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.itineraryledger.kabengosafaris.Accommodation.Entities.Accommodation;
 import com.itineraryledger.kabengosafaris.Accommodation.Repositories.AccommodationRepository;
+import com.itineraryledger.kabengosafaris.Flight.Entity.Airline;
+import com.itineraryledger.kabengosafaris.Flight.Repository.AirlineRepository;
 import com.itineraryledger.kabengosafaris.Response.ApiResponse;
 import com.itineraryledger.kabengosafaris.Safari.AvailabilityRequest.DTOs.AvailabilityRequestDTO;
 import com.itineraryledger.kabengosafaris.Safari.AvailabilityRequest.DTOs.CloseAvailabilityRequestDTO;
@@ -29,6 +31,8 @@ import com.itineraryledger.kabengosafaris.Safari.Entity.Safari;
 import com.itineraryledger.kabengosafaris.Safari.Repository.SafariRepository;
 import com.itineraryledger.kabengosafaris.Safari.SafariDay.SafariDayAccommodation.Entity.SafariDayAccommodation;
 import com.itineraryledger.kabengosafaris.Safari.SafariDay.SafariDayAccommodation.Repository.SafariDayAccommodationRepository;
+import com.itineraryledger.kabengosafaris.Safari.SafariDay.SafariDayFlight.Entity.SafariDayFlight;
+import com.itineraryledger.kabengosafaris.Safari.SafariDay.SafariDayFlight.Repository.SafariDayFlightRepository;
 import com.itineraryledger.kabengosafaris.Security.IdObfuscator;
 import com.itineraryledger.kabengosafaris.User.User;
 
@@ -62,6 +66,8 @@ public class AvailabilityRequestService {
     private final SafariRepository safariRepository;
     private final AccommodationRepository accommodationRepository;
     private final SafariDayAccommodationRepository stayRepository;
+    private final AirlineRepository airlineRepository;
+    private final SafariDayFlightRepository flightRepository;
     private final IdObfuscator idObfuscator;
     private final ObjectMapper objectMapper;
 
@@ -91,30 +97,79 @@ public class AvailabilityRequestService {
                     ApiResponse.error(404, "Safari not found", "SAFARI_NOT_FOUND"));
             }
 
-            Long accommodationId = idObfuscator.decodeId(dto.getAccommodationId());
-            Accommodation accommodation = accommodationId == null
-                ? null : accommodationRepository.findById(accommodationId).orElse(null);
-            if (accommodation == null) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
-                    ApiResponse.error(404, "Accommodation not found", "ACCOMMODATION_NOT_FOUND"));
+            /*
+             * One subject, named out loud.
+             *
+             * Checked here rather than with @NotBlank on the DTO, because bean validation runs
+             * during binding: a perfectly good seat request would have been refused with
+             * "accommodationId must not be blank" before this method was entered.
+             */
+            boolean asksAProperty = notBlank(dto.getAccommodationId());
+            boolean asksACarrier = notBlank(dto.getAirlineId());
+            if (asksAProperty == asksACarrier) {
+                return ResponseEntity.badRequest().body(ApiResponse.error(400,
+                    asksAProperty
+                        ? "An ask is about a property or about an airline, never both"
+                        : "An ask needs a property or an airline to be about",
+                    "AVAILABILITY_SUBJECT_INVALID"));
             }
 
-            /*
-             * Every stay must belong to THIS safari. Without the check, an id from another trip
-             * would attach a request to nights nobody asked about - and the guard would then hide a
-             * property that had never been written to.
-             */
+            Accommodation accommodation = null;
+            Airline airline = null;
             List<SafariDayAccommodation> stays = new ArrayList<>();
-            for (String stayIdObfuscated : dto.getStayIds()) {
-                Long stayId = idObfuscator.decodeId(stayIdObfuscated);
-                SafariDayAccommodation stay = stayId == null ? null : stayRepository.findById(stayId).orElse(null);
-                if (stay == null || stay.getSafariDay() == null
-                    || stay.getSafariDay().getSafari() == null
-                    || !stay.getSafariDay().getSafari().getId().equals(safariId)) {
-                    return ResponseEntity.badRequest().body(ApiResponse.error(400,
-                        "One of those nights does not belong to this safari", "STAY_NOT_ON_SAFARI"));
+            List<SafariDayFlight> flights = new ArrayList<>();
+
+            if (asksAProperty) {
+                Long accommodationId = idObfuscator.decodeId(dto.getAccommodationId());
+                accommodation = accommodationId == null
+                    ? null : accommodationRepository.findById(accommodationId).orElse(null);
+                if (accommodation == null) {
+                    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                        ApiResponse.error(404, "Accommodation not found", "ACCOMMODATION_NOT_FOUND"));
                 }
-                stays.add(stay);
+
+                /*
+                 * Every stay must belong to THIS safari. Without the check, an id from another trip
+                 * would attach a request to nights nobody asked about - and the guard would then hide a
+                 * property that had never been written to.
+                 */
+                for (String stayIdObfuscated : dto.getStayIds() == null ? List.<String>of() : dto.getStayIds()) {
+                    Long stayId = idObfuscator.decodeId(stayIdObfuscated);
+                    SafariDayAccommodation stay = stayId == null ? null : stayRepository.findById(stayId).orElse(null);
+                    if (stay == null || stay.getSafariDay() == null
+                        || stay.getSafariDay().getSafari() == null
+                        || !stay.getSafariDay().getSafari().getId().equals(safariId)) {
+                        return ResponseEntity.badRequest().body(ApiResponse.error(400,
+                            "One of those nights does not belong to this safari", "STAY_NOT_ON_SAFARI"));
+                    }
+                    stays.add(stay);
+                }
+                if (stays.isEmpty()) {
+                    return ResponseEntity.badRequest().body(ApiResponse.error(400,
+                        "There are no nights to record this against", "NO_STAYS"));
+                }
+            } else {
+                Long airlineId = idObfuscator.decodeId(dto.getAirlineId());
+                airline = airlineId == null ? null : airlineRepository.findById(airlineId).orElse(null);
+                if (airline == null) {
+                    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                        ApiResponse.error(404, "Airline not found", "AIRLINE_NOT_FOUND"));
+                }
+                for (String flightIdObfuscated : dto.getFlightIds() == null ? List.<String>of() : dto.getFlightIds()) {
+                    Long flightId = idObfuscator.decodeId(flightIdObfuscated);
+                    SafariDayFlight flight = flightId == null ? null : flightRepository.findById(flightId).orElse(null);
+                    if (flight == null || flight.getSafariDay() == null
+                        || flight.getSafariDay().getSafari() == null
+                        || !flight.getSafariDay().getSafari().getId().equals(safariId)) {
+                        return ResponseEntity.badRequest().body(ApiResponse.error(400,
+                            "One of those sectors does not belong to this safari", "FLIGHT_NOT_ON_SAFARI"));
+                    }
+                    flights.add(flight);
+                }
+                if (flights.isEmpty()) {
+                    return ResponseEntity.badRequest().body(ApiResponse.error(400,
+                        "There are no sectors to record this against", "NO_FLIGHTS"));
+                }
             }
 
             LocalDateTime now = LocalDateTime.now();
@@ -122,7 +177,11 @@ public class AvailabilityRequestService {
 
             AvailabilityRequest request = AvailabilityRequest.builder()
                 .safari(safari)
+                .subjectType(asksAProperty
+                    ? AvailabilityRequest.SubjectType.ACCOMMODATION
+                    : AvailabilityRequest.SubjectType.FLIGHT)
                 .accommodation(accommodation)
+                .airline(airline)
                 .status(AvailabilityRequest.Status.SENT)
                 .emailMessageId(decodeOrNull(dto.getEmailMessageId()))
                 .emailAccountId(decodeOrNull(dto.getEmailAccountId()))
@@ -143,6 +202,16 @@ public class AvailabilityRequestService {
                     .safariDayId(stay.getSafariDay().getId())
                     .dayNumber(stay.getSafariDay().getDayNumber())
                     .nightDate(stay.getSafariDay().getActualDate())
+                    .build());
+            }
+
+            for (SafariDayFlight flight : flights) {
+                request.getStays().add(AvailabilityRequestStay.builder()
+                    .availabilityRequest(request)
+                    .flight(flight)
+                    .safariDayId(flight.getSafariDay().getId())
+                    .dayNumber(flight.getSafariDay().getDayNumber())
+                    .nightDate(flight.getSafariDay().getActualDate())
                     .build());
             }
 
@@ -172,6 +241,21 @@ public class AvailabilityRequestService {
                 }
             }
             stayRepository.saveAll(stays);
+
+            /*
+             * And the sectors say so too. REQUESTED is its own state rather than a flag on PENDING,
+             * because the badge on the row is the only place anybody looks: a seat still reading
+             * "not yet requested" three days after the letter went out is how the same seats get
+             * asked for twice. A seat already held or ticketed is left where it is.
+             */
+            for (SafariDayFlight flight : flights) {
+                SafariDayFlight.BookingStatus status = flight.getBookingStatus();
+                if (status == null || status == SafariDayFlight.BookingStatus.PENDING
+                    || status == SafariDayFlight.BookingStatus.CANCELLED) {
+                    flight.setBookingStatus(SafariDayFlight.BookingStatus.REQUESTED);
+                }
+            }
+            flightRepository.saveAll(flights);
 
             return ResponseEntity.status(HttpStatus.CREATED).body(
                 ApiResponse.success(201, "Availability request recorded", toDTO(saved)));
@@ -479,6 +563,20 @@ public class AvailabilityRequestService {
                 /* a lazy collection outside a session tells us nothing; the addresses above still do */
             }
         }
+        /*
+         * An airline keeps no addresses of its own - the supplier record behind it is the one that
+         * is written to - so that is the one extra address a seat request can be recognised by.
+         */
+        Airline airline = request.getAirline();
+        if (airline != null) {
+            try {
+                if (airline.getVendor() != null && airline.getVendor().getEmail() != null) {
+                    known.add(airline.getVendor().getEmail());
+                }
+            } catch (Exception ignored) {
+                /* same reasoning: a lazy relation outside a session adds nothing */
+            }
+        }
         for (String candidate : known) {
             if (candidate == null || candidate.isBlank()) continue;
             String value = candidate.trim().toLowerCase();
@@ -568,6 +666,27 @@ public class AvailabilityRequestService {
         }
     }
 
+    /**
+     * A seat has been held or ticketed, so the ask that was waiting on it is finished with.
+     *
+     * The flight equivalent of {@link #noticeStayConfirmed}, and for the same reason: nobody goes
+     * back to close a request by hand, so a carrier that answered yes would sit on the chase list
+     * for ever asking to be nudged about seats we already have.
+     */
+    @Transactional
+    public void noticeFlightConfirmed(Long flightId) {
+        try {
+            for (AvailabilityRequest request : requestRepository.findOpenForFlight(flightId)) {
+                request.setStatus(AvailabilityRequest.Status.CLOSED);
+                request.setClosedReason(AvailabilityRequest.ClosedReason.CONFIRMED);
+                request.setClosedAt(LocalDateTime.now());
+                requestRepository.save(request);
+            }
+        } catch (Exception e) {
+            log.warn("Could not auto-close availability requests for flight {}: {}", flightId, e.getMessage());
+        }
+    }
+
     /* --------------------------------------------------------------- reading */
 
     public ResponseEntity<ApiResponse<?>> list(String safariIdObfuscated) {
@@ -600,12 +719,22 @@ public class AvailabilityRequestService {
 
             for (AvailabilityRequest request : requestRepository.findWithStaysBySafari(safariId)) {
                 for (AvailabilityRequestStay night : request.getStays()) {
-                    if (night.getStay() == null) continue;
+                    /*
+                     * One row per subject, whichever kind it is. A night carries stayId and a
+                     * sector carries flightId, so a card reads the one field it knows about and
+                     * never has to ask what sort of request this was.
+                     */
+                    if (night.getStay() == null && night.getFlight() == null) continue;
                     Map<String, Object> row = new HashMap<>();
-                    row.put("stayId", idObfuscator.encodeId(night.getStay().getId()));
+                    row.put("stayId", night.getStay() != null
+                        ? idObfuscator.encodeId(night.getStay().getId()) : null);
+                    row.put("flightId", night.getFlight() != null
+                        ? idObfuscator.encodeId(night.getFlight().getId()) : null);
                     row.put("requestId", idObfuscator.encodeId(request.getId()));
-                    row.put("accommodationName", request.getAccommodation() != null
-                        ? request.getAccommodation().getName() : null);
+                    row.put("subjectType", request.getSubjectType().name());
+                    /* the name of whatever was written to - a camp or a carrier */
+                    row.put("accommodationName", request.subjectName());
+                    row.put("supplierName", request.subjectName());
                     row.put("status", request.getStatus().name());
                     row.put("closedReason", request.getClosedReason() != null
                         ? request.getClosedReason().name() : null);
@@ -652,10 +781,20 @@ public class AvailabilityRequestService {
         row.put("safariId", request.getSafari() != null ? idObfuscator.encodeId(request.getSafari().getId()) : null);
         row.put("safariCode", request.getSafari() != null ? request.getSafari().getCode() : null);
         row.put("safariName", request.getSafari() != null ? request.getSafari().getName() : null);
+        row.put("subjectType", request.getSubjectType().name());
         row.put("accommodationId", request.getAccommodation() != null
             ? idObfuscator.encodeId(request.getAccommodation().getId()) : null);
-        row.put("accommodationName", request.getAccommodation() != null
-            ? request.getAccommodation().getName() : null);
+        row.put("airlineId", request.getAirline() != null
+            ? idObfuscator.encodeId(request.getAirline().getId()) : null);
+        /*
+         * The subject's name under the key the list has always read.
+         *
+         * A column headed "Property" showing a carrier would be wrong, and the list was changed to
+         * say "Supplier"; the old key stays filled so a panel older than this API shows the name
+         * rather than an empty cell.
+         */
+        row.put("accommodationName", request.subjectName());
+        row.put("supplierName", request.subjectName());
         row.put("status", request.getStatus().name());
         row.put("closedReason", request.getClosedReason() != null ? request.getClosedReason().name() : null);
         row.put("sentAt", request.getSentAt());
@@ -703,6 +842,10 @@ public class AvailabilityRequestService {
         return id == null ? null : requestRepository.findById(id).orElse(null);
     }
 
+    private boolean notBlank(String value) {
+        return value != null && !value.isBlank();
+    }
+
     private Long decodeOrNull(String obfuscated) {
         if (obfuscated == null || obfuscated.isBlank()) return null;
         try {
@@ -735,10 +878,11 @@ public class AvailabilityRequestService {
         List<AvailabilityRequestDTO.Night> nights = request.getStays().stream()
             .map(night -> AvailabilityRequestDTO.Night.builder()
                 .stayId(night.getStay() != null ? idObfuscator.encodeId(night.getStay().getId()) : null)
+                .flightId(night.getFlight() != null ? idObfuscator.encodeId(night.getFlight().getId()) : null)
                 .safariDayId(night.getSafariDayId() != null ? idObfuscator.encodeId(night.getSafariDayId()) : null)
                 .dayNumber(night.getDayNumber())
                 .nightDate(night.getNightDate())
-                .stayStillOnSafari(night.getStay() != null)
+                .stayStillOnSafari(night.getStay() != null || night.getFlight() != null)
                 .build())
             .toList();
 
@@ -746,9 +890,14 @@ public class AvailabilityRequestService {
             .id(idObfuscator.encodeId(request.getId()))
             .safariId(request.getSafari() != null ? idObfuscator.encodeId(request.getSafari().getId()) : null)
             .safariCode(request.getSafari() != null ? request.getSafari().getCode() : null)
+            .subjectType(request.getSubjectType().name())
             .accommodationId(request.getAccommodation() != null
                 ? idObfuscator.encodeId(request.getAccommodation().getId()) : null)
-            .accommodationName(request.getAccommodation() != null ? request.getAccommodation().getName() : null)
+            .airlineId(request.getAirline() != null
+                ? idObfuscator.encodeId(request.getAirline().getId()) : null)
+            /* the old key, still filled, so a panel older than this API shows a name not a blank */
+            .accommodationName(request.subjectName())
+            .supplierName(request.subjectName())
             .status(request.getStatus().name())
             .closedReason(request.getClosedReason() != null ? request.getClosedReason().name() : null)
             .emailMessageId(request.getEmailMessageId() != null

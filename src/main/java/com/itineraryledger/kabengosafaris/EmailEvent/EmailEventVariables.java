@@ -74,6 +74,8 @@ public class EmailEventVariables {
             case "SEND_PAYMENT_ADVICE" -> loadSchema("payment-advice-schema.json");
             case "AVAILABILITY_REQUEST" -> loadSchema("availability-request-schema.json");
             case "AVAILABILITY_REQUEST_CHASE" -> loadSchema("availability-request-chase-schema.json");
+            case "SEAT_REQUEST" -> loadSchema("seat-request-schema.json");
+            case "SEAT_REQUEST_CHASE" -> loadSchema("seat-request-chase-schema.json");
             default -> "[]";
         };
     }
@@ -106,6 +108,8 @@ public class EmailEventVariables {
             case "SEND_QUOTE" -> "Quote Sent to Customer";
             case "AVAILABILITY_REQUEST" -> "Availability Request to a Property";
             case "AVAILABILITY_REQUEST_CHASE" -> "Availability Request - Chase";
+            case "SEAT_REQUEST" -> "Seat Request to an Airline";
+            case "SEAT_REQUEST_CHASE" -> "Seat Request - Chase";
             case "SAFARI_PAYMENT_GAP" -> "Safari Payment Gap Alert";
             case "SAFARI_READINESS_ALERT" -> "Safari Readiness Alert";
             case "BILL_DUE_REMINDER" -> "Bill Due Reminder";
@@ -137,6 +141,8 @@ public class EmailEventVariables {
             case "SEND_QUOTE" -> "Email sent to a customer when a safari quote is delivered. Includes quote details, itinerary summary, pricing, validity period, and payment terms.";
             case "AVAILABILITY_REQUEST_CHASE" -> "The follow-up when a property has not answered an availability request. Shorter than the first letter: they already have the detail, so this says when we wrote, how long we have waited, and asks for an answer either way.";
             case "AVAILABILITY_REQUEST" -> "Sent to a lodge or camp asking whether it has room on a safari's nights. Unlike every other event here it goes to a SUPPLIER, not a customer, and it is written from the safari rather than triggered by a state change.";
+            case "SEAT_REQUEST" -> "Sent to an airline asking whether it has seats on a safari's sectors. The same errand as the availability request and deliberately a different letter: a carrier is asked about a date, a departure and a number of seats, and answers with a fare and a ticketing deadline.";
+            case "SEAT_REQUEST_CHASE" -> "The follow-up when an airline has not answered a seat request. Repeats the sectors rather than referring back to them, because the person reading it is rarely the person who read the first one.";
             case "SAFARI_PAYMENT_GAP" -> "Critical alert sent to operations when a safari has reached its start date but payment is not complete. Requires immediate action.";
             case "SAFARI_READINESS_ALERT" -> "Warning sent to operations when an upcoming safari has unresolved readiness issues (missing vehicles, accommodations, pax data).";
             case "BILL_DUE_REMINDER" -> "Sent as a supplier's bill approaches its due date - a week out, three days out, and on the day. Nobody writes in to say a provisional hold is lapsing, so this is the only warning there is.";
@@ -170,6 +176,8 @@ public class EmailEventVariables {
             "SEND_QUOTE",
             "AVAILABILITY_REQUEST",
             "AVAILABILITY_REQUEST_CHASE",
+            "SEAT_REQUEST",
+            "SEAT_REQUEST_CHASE",
             "SAFARI_PAYMENT_GAP",
             "SAFARI_READINESS_ALERT",
             "BILL_DUE_REMINDER",

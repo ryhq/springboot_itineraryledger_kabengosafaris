@@ -303,6 +303,12 @@ public class EmailTemplateTestService {
             case "AVAILABILITY_REQUEST_CHASE":
                 return generateAvailabilityChaseTestData(user);
 
+            case "SEAT_REQUEST":
+                return generateSeatRequestTestData(user);
+
+            case "SEAT_REQUEST_CHASE":
+                return generateSeatRequestChaseTestData(user);
+
             case "SEND_SAFARI_DETAILS":
                 return generateSafariDetailsTestData(user);
 
@@ -1091,6 +1097,79 @@ public class EmailTemplateTestService {
             + " | " + checkIn.getDayOfMonth() + "-" + checkOut.format(shortDate);
 
         return new TestEmailData(variables, subject);
+    }
+
+    /**
+     * Sample values for the seat request - a return trip, which is the awkward shape.
+     *
+     * Two sectors a week apart rather than one, because that is where this letter can go wrong: a
+     * carrier reading one date and quoting one way is the mistake worth seeing in a test send. The
+     * sectors arrive as the same HTML list the live path builds.
+     */
+    private TestEmailData generateSeatRequestTestData(User user) {
+        Map<String, String> variables = new HashMap<>();
+
+        LocalDate out = LocalDate.now().plusMonths(5).withDayOfMonth(8);
+        LocalDate back = out.plusDays(5);
+        DateTimeFormatter slash = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+        variables.put("greetingName", "Reservations Team");
+        variables.put("airlineName", "Rift Valley Air");
+        variables.put("firstDeparture", out.format(slash));
+        variables.put("lastDeparture", back.format(slash));
+        variables.put("sectorCount", "2");
+        variables.put("seatCount", "2 Seats");
+        variables.put("paxBreakdown", "2 non-resident adults");
+        variables.put("sectors",
+            sector(out, slash, "Arusha (ARS) to Zanzibar (ZNZ)", "14:00", 2)
+            + sector(back, slash, "Zanzibar (ZNZ) to Arusha (ARS)", "departure to be advised", 2));
+        variables.put("reference", "SAF-5D5N-01003 | 5 Days Zanzibar");
+        variables.put("accentColor", brandAccent);
+
+        return new TestEmailData(variables,
+            "[TEST] Seat Request | " + variables.get("airlineName") + " | 2 sectors from "
+                + out.format(slash));
+    }
+
+    /**
+     * Sample values for the seat chase - a carrier silent for four days with a departure coming.
+     *
+     * Four days matters more here than it does for a lodge: a fare held without ticketing lapses,
+     * so the wording has to read as urgent without reading as rude, and that can only be judged
+     * against a wait.
+     */
+    private TestEmailData generateSeatRequestChaseTestData(User user) {
+        Map<String, String> variables = new HashMap<>();
+
+        LocalDate askedOn = LocalDate.now().minusDays(4);
+        LocalDate out = LocalDate.now().plusMonths(5).withDayOfMonth(8);
+        LocalDate back = out.plusDays(5);
+        DateTimeFormatter slash = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+        variables.put("greetingName", "Reservations Team");
+        variables.put("airlineName", "Rift Valley Air");
+        variables.put("askedOn", askedOn.format(slash));
+        variables.put("waitingDays", "4 days");
+        variables.put("firstDeparture", out.format(slash));
+        variables.put("sectorCount", "2");
+        variables.put("seatCount", "2 Seats");
+        variables.put("sectors",
+            sector(out, slash, "Arusha (ARS) to Zanzibar (ZNZ)", "14:00", 2)
+            + sector(back, slash, "Zanzibar (ZNZ) to Arusha (ARS)", "departure to be advised", 2));
+        variables.put("reference", "SAF-5D5N-01003 | 5 Days Zanzibar");
+        variables.put("accentColor", brandAccent);
+
+        return new TestEmailData(variables,
+            "[TEST] Re: Seat Request | " + variables.get("airlineName") + " | 2 sectors from "
+                + out.format(slash));
+    }
+
+    /** One sector of the sample, in the markup the live letter uses. */
+    private String sector(LocalDate date, DateTimeFormatter slash, String route, String when, int seats) {
+        return "<li style=\"margin: 2px 0\"><span style=\"color: #6b7280\">"
+            + date.format(slash) + "</span> &ndash; <strong style=\"color: #111827\">"
+            + route + "</strong> <span style=\"color: #6b7280\">&middot; " + when
+            + " &middot; " + seats + " seats</span></li>";
     }
 
     /** One night of the sample meal plan, in the markup the live letter uses. */

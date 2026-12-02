@@ -1,0 +1,85 @@
+<!--
+  Seat request - the default letter to an airline.
+
+  A separate letter from the lodge one rather than the same words with the nouns swapped. A camp is
+  asked about nights, rooms and board; a carrier is asked about a date, a sector, a departure and a
+  number of seats, and the thing it has to send back is a fare and a ticketing deadline. Writing
+  one letter for both would have produced a message with "Check-out" in it.
+
+  Two things to keep if you edit it:
+
+  1. Every rule is written INLINE on the element. A mail client throws away a stylesheet, so a
+     <style> block here would leave the letter unstyled in Gmail and Outlook alike.
+  2. {{sectors}} arrives as <li> lines, already HTML. Do not escape it.
+-->
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.55; color: #1f2421">
+
+  <p style="margin: 0 0 12px">Dear {{greetingName}},</p>
+
+  <p style="margin: 0 0 12px">Warm greetings from <strong style="color: #111827">{{brandName}}</strong>.</p>
+
+  <p style="margin: 0 0 12px">
+    We have guests travelling and would be grateful if you could confirm seat availability on
+    <strong style="color: #111827">{{airlineName}}</strong> for the sectors below.
+  </p>
+
+  <!-- the block a reservations desk checks first, ruled in the brand's accent -->
+  <table style="border-collapse: collapse; width: 100%; background-color: #f7faf8; border-left: 3px solid {{accentColor}}">
+    <tbody>
+      <tr>
+        <td style="padding: 10px 14px">
+          <table style="border-collapse: collapse">
+            <tbody>
+              <tr>
+                <td style="padding: 3px 18px 3px 0; color: #6b7280; font-size: 13px; white-space: nowrap">First Departure</td>
+                <td style="padding: 3px 0; font-size: 14px"><strong style="color: #111827">{{firstDeparture}}</strong></td>
+              </tr>
+              <tr>
+                <td style="padding: 3px 18px 3px 0; color: #6b7280; font-size: 13px; white-space: nowrap">Last Departure</td>
+                <td style="padding: 3px 0; font-size: 14px"><strong style="color: #111827">{{lastDeparture}}</strong></td>
+              </tr>
+              <tr>
+                <td style="padding: 3px 18px 3px 0; color: #6b7280; font-size: 13px; white-space: nowrap">Sectors</td>
+                <td style="padding: 3px 0; font-size: 14px"><strong style="color: #111827">{{sectorCount}}</strong></td>
+              </tr>
+              <tr>
+                <td style="padding: 3px 18px 3px 0; color: #6b7280; font-size: 13px; white-space: nowrap">Seats Required</td>
+                <td style="padding: 3px 0; font-size: 14px"><strong style="color: #111827">{{seatCount}}</strong></td>
+              </tr>
+              <tr>
+                <td style="padding: 3px 18px 3px 0; color: #6b7280; font-size: 13px; white-space: nowrap">Passengers</td>
+                <td style="padding: 3px 0; font-size: 14px"><strong style="color: #111827">{{paxBreakdown}}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p style="margin: 16px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: {{accentColor}}">Sectors</p>
+  <ul style="margin: 0 0 4px; padding-left: 20px">{{sectors}}</ul>
+
+  <p style="margin: 16px 0 12px">
+    Kindly confirm whether seats are available on these flights, and share your
+    <strong style="color: #111827">fare per passenger</strong> with
+    <strong style="color: #111827">taxes and fees shown separately</strong>, the
+    <strong style="color: #111827">baggage allowance</strong>, the date by which the
+    reservation must be <strong style="color: #111827">ticketed</strong>, and your
+    <strong style="color: #111827">change and cancellation terms</strong>.
+  </p>
+
+  <p style="margin: 0 0 12px">
+    If a departure time other than the one above suits better on any of these days, please say so -
+    we can usually move the rest of the day around a flight.
+  </p>
+
+  <p style="margin: 0 0 12px">Once received, we shall revert promptly with passenger names.</p>
+
+  <p style="margin: 0 0 12px"><span style="font-size: 12px; color: #6b7280">Our reference: {{reference}}</span></p>
+
+  <p style="margin: 0 0 12px">Thank you very much for your kind assistance.</p>
+
+  <p style="margin: 0 0 12px">Warm regards,</p>
+
+</div>
