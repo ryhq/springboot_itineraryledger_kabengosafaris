@@ -2,6 +2,7 @@ package com.itineraryledger.kabengosafaris.Expense.Services.ExpenseServices;
 
 import com.itineraryledger.kabengosafaris.AuditLog.AuditLogAnnotation;
 import com.itineraryledger.kabengosafaris.Expense.Entity.Expense;
+import com.itineraryledger.kabengosafaris.Expense.Repository.ExpensePaymentRepository;
 import com.itineraryledger.kabengosafaris.Expense.Repository.ExpenseRepository;
 import com.itineraryledger.kabengosafaris.Response.ApiResponse;
 import com.itineraryledger.kabengosafaris.Security.IdObfuscator;
@@ -25,6 +26,7 @@ import java.util.Map;
 public class ExpenseDeleteService {
 
     private final ExpenseRepository expenseRepository;
+    private final ExpensePaymentRepository paymentRepository;
     private final IdObfuscator idObfuscator;
 
     @AuditLogAnnotation(
@@ -83,6 +85,27 @@ public class ExpenseDeleteService {
                         "id", encodedId,
                         "code", expense.getExpenseCode() != null ? expense.getExpenseCode() : "",
                         "reason", "It is " + expense.getStatus() + ", not a draft. Cancel it instead of deleting it."
+                    ));
+                    continue;
+                }
+                /*
+                 * Money already paid outranks the status.
+                 *
+                 * DRAFT used to be proof that nothing had been paid, because a draft could take
+                 * no payment and nothing came back down to it. Amending broke that: a paid bill
+                 * reopened for correction is a draft holding real payments, and the status check
+                 * above would happily delete it and the payment history with it. The substance
+                 * is the money, not the label, so ask about the money.
+                 */
+                long payments = paymentRepository.countByExpenseId(id);
+                if (payments > 0) {
+                    log.warn("Refusing to delete expense {} with {} payment(s) on it",
+                        expense.getExpenseCode(), payments);
+                    skipped.add(Map.of(
+                        "id", encodedId,
+                        "code", expense.getExpenseCode() != null ? expense.getExpenseCode() : "",
+                        "reason", payments + " payment(s) have been made against this bill. Remove "
+                            + "them first if they were recorded in error."
                     ));
                     continue;
                 }

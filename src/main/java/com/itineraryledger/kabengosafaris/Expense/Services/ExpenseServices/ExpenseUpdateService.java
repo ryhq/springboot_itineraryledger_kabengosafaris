@@ -193,6 +193,17 @@ public class ExpenseUpdateService {
             expense.setStatus(ExpenseStatus.RECORDED);
             expenseRepository.save(expense);
 
+            /*
+             * A bill that already holds payments is not merely RECORDED.
+             *
+             * Nothing reached here with payments on it until amending existed, so RECORDED was
+             * always the whole truth. It is not any more: a corrected bill comes back through
+             * this method carrying everything that was paid against it, and leaving it at
+             * RECORDED would say nobody had paid. The payments decide, as they do everywhere
+             * else, and for a first recording there are none and nothing moves.
+             */
+            stateTransitionService.recomputeStatus(expense.getId());
+
             return ResponseEntity.ok(ApiResponse.success(200,
                 "Bill recorded. It can now take payments", null));
         } catch (Exception e) {
@@ -200,6 +211,88 @@ public class ExpenseUpdateService {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
                 ApiResponse.error(500, "Failed to record the bill", "EXPENSE_RECORD_FAILED"));
         }
+    }
+
+    /**
+     * Back to a draft, so a figure that turned out to be wrong can be corrected.
+     *
+     * <p>A bill freezes the moment it leaves DRAFT, and that is right: it is the record of what
+     * was agreed, and a total nobody can edit is a total nobody can quietly rewrite. What the
+     * rule did not allow for is the supplier changing their own mind. Spice Island reissued
+     * INV-3848 at USD 2,080 after a late check-out was agreed, we paid the new figure, and the
+     * bill was stuck at the old USD 1,560 with a balance of minus 520 and no way to touch it:
+     * not through the line items, not through the totals, and not through the status, because
+     * PAID transitions nowhere. The record was wrong and the system insisted on keeping it wrong.
+     *
+     * <p>So this is deliberately an act with a reason attached rather than an unlocked field.
+     * It writes an audit entry saying who reopened which bill and why, it leaves every payment
+     * alone, and recording the bill again settles the status from those payments. A correction
+     * is visible; an editable total would not be.
+     *
+     * <p>Cancelled bills are refused, because "we do not owe this" is a different question from
+     * "we owe a different amount", and the answer to the first one is already {@code reopen}.
+     */
+    @AuditLogAnnotation(
+        action = "AMEND_EXPENSE",
+        entityType = "EXPENSE",
+        entityIdParamName = "idObfuscated",
+        description = "Reopen a recorded bill so its figures can be corrected"
+    )
+    @Transactional
+    public ResponseEntity<ApiResponse<?>> reopenForCorrection(String idObfuscated, String reason) {
+        try {
+            Long id = idObfuscator.decodeId(idObfuscated);
+            if (id == null) {
+                return ResponseEntity.badRequest().body(
+                    ApiResponse.error(400, "Invalid bill id", "INVALID_ID"));
+            }
+            Expense expense = expenseRepository.findById(id).orElse(null);
+            if (expense == null) {
+                return ResponseEntity.status(404).body(
+                    ApiResponse.error(404, "Bill not found", "EXPENSE_NOT_FOUND"));
+            }
+            if (expense.getStatus() == ExpenseStatus.CANCELLED) {
+                return ResponseEntity.badRequest().body(
+                    ApiResponse.error(400,
+                        "This bill is cancelled, so there is nothing to correct. Reopen it first.",
+                        "EXPENSE_CANCELLED"));
+            }
+            if (expense.getStatus() == ExpenseStatus.DRAFT) {
+                /* Nothing to do, and saying so beats a 400 nobody can act on. */
+                return ResponseEntity.ok(ApiResponse.success(200,
+                    "This bill is already a draft and can be edited", null));
+            }
+            if (reason == null || reason.isBlank()) {
+                return ResponseEntity.badRequest().body(
+                    ApiResponse.error(400,
+                        "Say why this bill is being corrected. A figure that changes after it was "
+                            + "agreed needs a reason on the record.",
+                        "EXPENSE_AMEND_REASON_REQUIRED"));
+            }
+
+            ExpenseStatus was = expense.getStatus();
+            expense.setStatus(ExpenseStatus.DRAFT);
+            expense.setInternalNotes(appendNote(expense.getInternalNotes(),
+                "Reopened from " + was + " on " + java.time.LocalDate.now() + " to correct it: "
+                    + reason.trim()));
+            expenseRepository.save(expense);
+
+            log.info("Expense {} reopened for correction, {} -> DRAFT: {}",
+                expense.getExpenseCode(), was, reason.trim());
+
+            return ResponseEntity.ok(ApiResponse.success(200,
+                "Bill reopened as a draft. Correct its lines, then record it again - the payments "
+                    + "on it are untouched and will settle its status.", null));
+        } catch (Exception e) {
+            log.error("Error reopening bill for correction", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
+                ApiResponse.error(500, "Failed to reopen the bill", "EXPENSE_AMEND_FAILED"));
+        }
+    }
+
+    /** Keeps what was already there: a correction history is the point, not the latest line. */
+    private static String appendNote(String existing, String line) {
+        return existing == null || existing.isBlank() ? line : existing + "\n" + line;
     }
 
     /** Is there a figure to pay? Grand totals are held per currency, so any positive one counts. */

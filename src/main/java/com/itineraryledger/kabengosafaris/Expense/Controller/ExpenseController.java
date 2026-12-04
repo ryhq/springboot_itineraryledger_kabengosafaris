@@ -2,6 +2,7 @@ package com.itineraryledger.kabengosafaris.Expense.Controller;
 
 import com.itineraryledger.kabengosafaris.Expense.DTOs.CreateExpenseDTO;
 import com.itineraryledger.kabengosafaris.Expense.Specifications.ExpenseFilter;
+import com.itineraryledger.kabengosafaris.Expense.DTOs.AmendExpenseDTO;
 import com.itineraryledger.kabengosafaris.Expense.DTOs.UpdateExpenseDTO;
 import com.itineraryledger.kabengosafaris.Expense.Enums.ExpenseStatus;
 import com.itineraryledger.kabengosafaris.Expense.Services.ExpenseServices.*;
@@ -130,6 +131,23 @@ public class ExpenseController {
     public ResponseEntity<ApiResponse<?>> reopen(@PathVariable String id) {
         log.info("POST /api/expenses/{}/reopen", id);
         return expenseUpdateService.setCancelled(id, false);
+    }
+
+    /**
+     * POST /{id}/amend - the figure on this bill turned out to be wrong.
+     *
+     * Puts a recorded or paid bill back to DRAFT so its lines can be corrected, with a reason
+     * on the audit log. The payments stay where they are; recording it again settles the status
+     * from them. For a supplier who reissues their own invoice this is the only honest route -
+     * the alternative was a bill frozen at a figure nobody ever owed.
+     */
+    @PostMapping("/{id}/amend")
+    @PreAuthorize("hasAuthority('PERM_UPDATE_EXPENSE')")
+    public ResponseEntity<ApiResponse<?>> amend(
+            @PathVariable String id,
+            @RequestBody(required = false) AmendExpenseDTO body) {
+        log.info("POST /api/expenses/{}/amend", id);
+        return expenseUpdateService.reopenForCorrection(id, body == null ? null : body.getReason());
     }
 
     // shared bulk-flag endpoint (see Response/BulkFlags)
